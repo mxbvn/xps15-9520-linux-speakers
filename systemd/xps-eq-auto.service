@@ -1,0 +1,14 @@
+[Unit]
+Description=XPS speaker EQ only on internal speakers (flat on 3.5 mm jack)
+After=pipewire.service pipewire-pulse.service wireplumber.service
+PartOf=graphical-session.target
+StartLimitIntervalSec=10min
+StartLimitBurst=5
+
+[Service]
+ExecStart=%h/.local/bin/xps-eq-auto
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=graphical-session.target

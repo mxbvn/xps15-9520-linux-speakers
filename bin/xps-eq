@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# XPS speaker EQ smart filter.
+#   xps-eq on|off|status               load / unload the filter (restarts PipeWire)
+#   xps-eq profile umik|windows|manual|flat speaker EQ choice, live, no restart
+set -euo pipefail
+f=~/.config/pipewire/pipewire.conf.d/60-xps-speaker-eq.conf
+case "${1:-status}" in
+  on)  [ -f "$f" ] || mv "$f.disabled" "$f" ;;
+  off) [ -f "$f.disabled" ] || mv "$f" "$f.disabled" ;;
+  status)
+    [ -f "$f" ] && s=on || s=off
+    p=$(grep -hoP 'name = mix .*"Gain 1" = \K.*?(?= })' "$f" "$f.disabled" 2>/dev/null | head -1 || true)
+    case "$(grep -oP '[0-9.]+$|[0-9.]+(?= )' <<<"${p//\"Gain ?\" = /}" | xargs)" in
+      "1.0 0.0 0.0 0.0") p=flat ;;
+      "0.0 1.0 0.0 0.0") p=manual ;;
+      "0.0 0.0 1.0 0.0") p=windows ;;
+      "0.0 0.0 0.0 1.0") p=umik ;;
+      *) p=custom ;;
+    esac
+    echo "$s, profile $p"; exit 0 ;;
+  profile)
+    case "${2:-}" in
+      flat)    g='1.0 0.0 0.0 0.0' ;;
+      manual)  g='0.0 1.0 0.0 0.0' ;;
+      windows) g='0.0 0.0 1.0 0.0' ;;
+      umik)    g='0.0 0.0 0.0 1.0' ;;
+      *) echo "usage: xps-eq profile umik|windows|manual|flat" >&2; exit 2 ;;
+    esac
+    read -r g1 g2 g3 g4 <<<"$g"
+    [ -f "$f" ] || { echo "filter is off (xps-eq on)" >&2; exit 1; }
+    sed -i -E "s/(name = mix .*control = \{ )\"Gain 1\" = [0-9.]+ \"Gain 2\" = [0-9.]+ \"Gain 3\" = [0-9.]+ \"Gain 4\" = [0-9.]+/\1\"Gain 1\" = $g1 \"Gain 2\" = $g2 \"Gain 3\" = $g3 \"Gain 4\" = $g4/" "$f"
+    xps-eq-auto -once   # applies the conf values only if the speaker port is active
+    echo "speaker profile $2"; exit 0 ;;
+  *) echo "usage: xps-eq on|off|status | profile umik|windows|manual|flat" >&2; exit 2 ;;
+esac
+systemctl --user restart pipewire pipewire-pulse wireplumber
+echo "EQ $1"

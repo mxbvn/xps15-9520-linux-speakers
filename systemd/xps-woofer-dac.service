@@ -1,0 +1,12 @@
+[Unit]
+Description=XPS 15 9520 woofers on DAC 0x03 (full bass)
+After=sound.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/xps-woofer-dac on
+ExecStop=/usr/local/bin/xps-woofer-dac off
+
+[Install]
+WantedBy=multi-user.target
