@@ -86,6 +86,19 @@ running, at a single position:
 The EQ is a WirePlumber *smart filter*, inserted only in front of the internal analog output. Bluetooth, HDMI and USB
 are untouched. The 3.5 mm jack shares that output, so `xps-eq-auto` switches the EQ off when headphones are plugged in.
 
+## Optional: Harman target
+
+![Harman target](docs/harman.svg)
+
+`xps-eq profile harman` uses the same measurements, fitted to the average in-room preference of the Harman listening
+tests (Olive 2013): +6.6 dB below 105 Hz and −2.4 dB above 2.5 kHz. I took these values from
+[Archimago's article](https://archimago.blogspot.com/2026/07/room-target-curves-then-now-and-options.html), not from the
+original paper. Boost is allowed up to about 9 dB.
+
+These speakers cannot produce the bass shelf. What you get is about 2.5 dB more at 150–250 Hz than `umik`, almost the
+same treble, and about 3 dB less maximum volume. At the one position where I measured both, the deviation from the
+Harman target above 300 Hz is the same for the two profiles (2.5 and 2.4 dB rms; 3.3 without EQ).
+
 ## Distortion
 
 Short tones at rising level, stopped when total harmonic distortion (THD) passes 10 %. Values at −5 dBFS:
@@ -136,6 +149,7 @@ Check, then compare by ear without any interruption:
 sudo xps-woofer-dac status      # "index 1" = DAC 0x03
 xps-eq profile flat             # no EQ
 xps-eq profile umik             # measured EQ (default)
+xps-eq profile harman           # measured EQ, Harman target: more bass, less maximum volume
 ```
 
 Two other profiles are included: `manual` (a first attempt by ear) and `windows` (the static part of the Windows EQ, see
@@ -158,11 +172,12 @@ With a UMIK-1 and its calibration file (other microphones: set `-source`). Set a
 xps-eq profile flat
 build/xps-measure -ch LR -cal umik.txt -o p1.csv     # repeat at several positions: p2.csv, p3.csv...
 build/xps-fit p*.csv                                 # prints the filter nodes for the PipeWire conf
+build/xps-fit -harman -boost 9 -prefix h p*.csv      # same for the harman profile
 xps-eq profile umik
 build/xps-measure -cal umik.txt -thd 125,160,200,250,315,400,630    # distortion: loud tones
 ```
 
-Paste the nodes over the `upre`, `uhpf` and `u0`–`u8` lines of the conf, then run `xps-eq profile umik`: it applies them
+Paste the nodes over the lines with the same names in the conf (`u*` or `h*`), then run `xps-eq profile umik` (or `harman`): it applies them
 live. `go run ./cmd/xps-plot` redraws the charts from `data/`.
 
 Do not toggle the `Speaker` or `Bass Speaker` ALSA switches while PipeWire uses the card: it reads them as a mute and

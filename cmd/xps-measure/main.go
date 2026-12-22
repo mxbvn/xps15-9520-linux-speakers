@@ -29,6 +29,9 @@ var (
 	sink   = flag.String("sink", "alsa_output.pci-0000_00_1f.3.analog-stereo", "sink to play on")
 	source = flag.String("source", "alsa_input.usb-miniDSP_Ltd._UMIK-1_1-00.mono-fallback", "measurement mic")
 	alsa   = flag.String("alsa", "", "play with aplay on this ALSA device instead of the sink (card profile must be off)")
+	play   = flag.String("play", "", "shell command that plays the WAV given on stdin, e.g. ssh HOST aplay -q -")
+	f1     = flag.Float64("f1", 30, "sweep start, Hz (reported from 4/3 of it)")
+	post   = flag.Float64("post", 0.7, "recording time after playback, s")
 	calF   = flag.String("cal", "", "mic calibration file")
 	ch     = flag.String("ch", "B", "channel: L, R, B (both) or LR (left then right, power averaged)")
 	pre    = flag.Float64("pre", 2.5, "silence before the sweep, s")
@@ -79,14 +82,14 @@ func fft(a []complex128, inv bool) {
 
 func sweep() []float64 {
 	n := int(*dur * rate)
-	const f1, f2 = 30.0, 21000.0
+	const f2 = 21000.0
 	amp := math.Pow(10, *level/20)
-	k := math.Log(f2 / f1)
+	k := math.Log(f2 / *f1)
 	x := make([]float64, n)
 	fade := rate / 20
 	for i := range x {
 		t := float64(i) / rate
-		x[i] = amp * math.Sin(2*math.Pi*f1**dur/k*(math.Exp(t*k / *dur)-1))
+		x[i] = amp * math.Sin(2*math.Pi**f1**dur/k*(math.Exp(t*k / *dur)-1))
 		if i < fade {
 			x[i] *= 0.5 - 0.5*math.Cos(math.Pi*float64(i)/float64(fade))
 		}
@@ -110,6 +113,9 @@ func writeWav(path string, x []float64) error {
 	total := len(x)
 	if *ch == "LR" {
 		total = lrShift(x) + len(x)
+	}
+	if *play != "" {
+		total += rate // some remote chains (CamillaDSP) drop the tail when the stream closes
 	}
 	size := uint32(total * 8)
 	w.WriteString("RIFF")
@@ -152,13 +158,22 @@ func record(wav, raw string) ([]float64, error) {
 		return nil, err
 	}
 	time.Sleep(time.Duration(*pre * float64(time.Second))) // mic start-up pop, then silence for the noise floor
-	play := exec.Command("pw-play", "--target", *sink, wav)
+	cmd := exec.Command("pw-play", "--target", *sink, wav)
 	if *alsa != "" {
-		play = exec.Command("aplay", "-q", "-D", *alsa, wav)
+		cmd = exec.Command("aplay", "-q", "-D", *alsa, wav)
 	}
-	play.Stderr = os.Stderr
-	perr := play.Run()
-	time.Sleep(700 * time.Millisecond)
+	if *play != "" {
+		f, err := os.Open(wav)
+		if err != nil {
+			return nil, err
+		}
+		defer f.Close()
+		cmd = exec.Command("sh", "-c", *play)
+		cmd.Stdin = f
+	}
+	cmd.Stderr = os.Stderr
+	perr := cmd.Run()
+	time.Sleep(time.Duration(*post * float64(time.Second)))
 	rec.Process.Signal(syscall.SIGINT)
 	rec.Wait()
 	if perr != nil {
@@ -322,7 +337,7 @@ func main() {
 	// noise: same window, taken where no sweep energy can land (start of the recording)
 	noisePk := rate / 2
 	var freqs []float64
-	for f := 40.0; f <= 20000; f *= math.Pow(2, 1.0/48) {
+	for f := math.Min(40, *f1*4/3); f <= 20000; f *= math.Pow(2, 1.0/48) {
 		freqs = append(freqs, f)
 	}
 	r, nz := response(h, pk, freqs), response(h, noisePk, freqs)
@@ -380,7 +395,7 @@ func main() {
 		}
 		os.WriteFile(*irOut, []byte(b.String()), 0o644)
 	}
-	for f := 50.0; f <= 20000; f *= math.Pow(2, 1.0/3) {
+	for f := math.Min(50, *f1*4/3); f <= 20000; f *= math.Pow(2, 1.0/3) {
 		fmt.Printf("%6.0f Hz %7.1f dB  noise %7.1f\n", f, interp(freqs, r, f), interp(freqs, nz, f))
 	}
 }

@@ -89,16 +89,16 @@ func average(pattern string) curve {
 	return o.norm()
 }
 
-// addEQ applies the computed response of the conf's measured EQ (uhpf, u0..u8).
-func addEQ(c curve, conf string) curve {
+// addEQ applies the computed response of one EQ of the conf (prefix u: uhpf, u0..u8; prefix h: Harman).
+func addEQ(c curve, conf, prefix string) curve {
 	b, err := os.ReadFile(conf)
 	if err != nil {
 		log.Fatal(err)
 	}
 	num := func(s string) float64 { v, _ := strconv.ParseFloat(s, 64); return v }
 	o := c.shift(0)
-	pk := regexp.MustCompile(`name = u\d+ .*"Freq" = ([\d.]+) "Q" = ([\d.]+) "Gain" = ([-\d.]+)`).FindAllStringSubmatch(string(b), -1)
-	hp := regexp.MustCompile(`name = uhpf .*"Freq" = ([\d.]+)`).FindStringSubmatch(string(b))
+	pk := regexp.MustCompile(`name = `+prefix+`\d+ .*"Freq" = ([\d.]+) "Q" = ([\d.]+) "Gain" = ([-\d.]+)`).FindAllStringSubmatch(string(b), -1)
+	hp := regexp.MustCompile(`name = ` + prefix + `hpf .*"Freq" = ([\d.]+)`).FindStringSubmatch(string(b))
 	if len(pk) == 0 || hp == nil {
 		log.Fatal("EQ nodes not found")
 	}
@@ -118,6 +118,20 @@ func addEQ(c curve, conf string) curve {
 func target() (c curve) {
 	for f := 300.0; f <= 12000; f *= 1.02 {
 		c.f, c.db = append(c.f, f), append(c.db, -0.7*math.Max(0, math.Log2(f/500)))
+	}
+	return c.norm()
+}
+
+// harman is the average in-room preference of Olive 2013: +6.6 dB below 105 Hz, -2.4 dB above 2.5 kHz.
+func harman() (c curve) {
+	shelf := func(f, f0, g float64) float64 {
+		a := math.Pow(10, g/40)
+		x := f / f0
+		q := math.Sqrt(2*a) * x
+		return 20 * math.Log10(a*math.Hypot(1-a*x*x, q)/math.Hypot(a-x*x, q))
+	}
+	for f := fMin; f <= fMax; f *= 1.02 {
+		c.f, c.db = append(c.f, f), append(c.db, 6.6+shelf(f, 105, -6.6)+shelf(f, 2500, -2.4))
 	}
 	return c.norm()
 }
@@ -181,7 +195,7 @@ func main() {
 	conf := "pipewire/60-xps-speaker-eq.conf"
 	tg := series{"target", muted, target(), true}
 
-	before, after := average("data/2-stock-dac02/p*.csv"), addEQ(average("data/4-final-dac03/r*.csv"), conf)
+	before, after := average("data/2-stock-dac02/p*.csv"), addEQ(average("data/4-final-dac03/r*.csv"), conf, "u")
 	chart("docs/before-after.svg", "Before / after at the listening position",
 		"Average of 6 mic positions, each curve level-matched. After = measured speakers + computed EQ response.", -40, 10,
 		[]series{{"before: stock Linux", orange, before, false}, {"after: DAC 0x03 + EQ", blue, after, false}, tg})
@@ -205,6 +219,12 @@ func main() {
 		"Woofers on DAC 0x03, one mic position, each curve level-matched. Both curves are measured.", -40, 10,
 		[]series{{"without EQ", orange, load("data/4-final-dac03/raw.csv").norm(), false},
 			{"with EQ", blue, load("data/4-final-dac03/eq.csv").norm(), false}, tg})
+
+	hm := addEQ(average("data/4-final-dac03/r*.csv"), conf, "h")
+	chart("docs/harman.svg", "Harman target: more bass, but the bass shelf is out of reach",
+		"Average of 6 mic positions, level-matched: measured speakers + computed EQ response.", -40, 10,
+		[]series{{"umik profile", blue, after, false}, {"harman profile", aqua, hm, false},
+			{"Harman target", muted, harman(), true}})
 
 	at := func(c curve, f float64) float64 {
 		for i := range c.f {

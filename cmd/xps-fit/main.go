@@ -18,11 +18,13 @@ import (
 const rate = 48000
 
 var (
-	nf    = flag.Int("n", 9, "number of peaking filters")
-	boost = flag.Float64("boost", 6, "max boost, dB")
-	cut   = flag.Float64("cut", 12, "max cut, dB")
-	tilt  = flag.Float64("tilt", 0.7, "target slope above 500 Hz, dB/octave down")
-	hp    = flag.Float64("hp", 120, "protective high-pass, Hz")
+	nf     = flag.Int("n", 9, "number of peaking filters")
+	boost  = flag.Float64("boost", 6, "max boost, dB")
+	cut    = flag.Float64("cut", 12, "max cut, dB")
+	tilt   = flag.Float64("tilt", 0.7, "target slope above 500 Hz, dB/octave down")
+	harman = flag.Bool("harman", false, "Harman in-room target (Olive 2013 average: +6.6 dB below 105 Hz, -2.4 dB above 2.5 kHz) instead of -tilt")
+	prefix = flag.String("prefix", "u", "node name prefix")
+	hp     = flag.Float64("hp", 120, "protective high-pass, Hz")
 )
 
 type peq struct{ f, q, g float64 }
@@ -37,6 +39,19 @@ func (p peq) db(f float64) float64 {
 		return complex(b0, 0) + complex(b1, 0)*v + complex(b2, 0)*v*v
 	}
 	return 20 * math.Log10(cmplx.Abs(poly(1+al*a, c, 1-al*a)/poly(1+al/a, c, 1-al/a)))
+}
+
+// shelfHi is a 2nd order (Butterworth-like) high shelf: 0 dB below f0, g dB above.
+func shelfHi(f, f0, g float64) float64 {
+	a := math.Pow(10, g/40)
+	x := f / f0
+	num := math.Hypot(1-a*x*x, math.Sqrt2*math.Sqrt(a)*x)
+	den := math.Hypot(a-x*x, math.Sqrt2*math.Sqrt(a)*x)
+	return 20 * math.Log10(a*num/den)
+}
+
+func harmanDB(f float64) float64 {
+	return 6.6 + shelfHi(f, 105, -6.6) + shelfHi(f, 2500, -2.4)
 }
 
 func hpDB(f float64) float64 { // Butterworth, 2nd order
@@ -94,6 +109,9 @@ func main() {
 		avg = append(avg, 10*math.Log10(s/float64(len(all))))
 	}
 	target := func(f float64) float64 {
+		if *harman {
+			return harmanDB(f)
+		}
 		return -*tilt * math.Max(0, math.Log2(f/500))
 	}
 	var ref, n float64
@@ -195,9 +213,9 @@ func main() {
 	node := func(name, label, ctl string) {
 		fmt.Printf("          { type = builtin name = %-6s label = %-12s control = { %s } }\n", name, label, ctl)
 	}
-	node("upre", "linear", fmt.Sprintf("\"Mult\" = %.3f", math.Pow(10, -(mx+0.3)/20)))
-	node("uhpf", "bq_highpass", fmt.Sprintf("\"Freq\" = %.1f \"Q\" = 0.707", *hp))
+	node(*prefix+"pre", "linear", fmt.Sprintf("\"Mult\" = %.3f", math.Pow(10, -(mx+0.3)/20)))
+	node(*prefix+"hpf", "bq_highpass", fmt.Sprintf("\"Freq\" = %.1f \"Q\" = 0.707", *hp))
 	for i, p := range best {
-		node(fmt.Sprintf("u%d", i), "bq_peaking", fmt.Sprintf("\"Freq\" = %.1f \"Q\" = %.2f \"Gain\" = %.1f", p.f, p.q, p.g))
+		node(fmt.Sprintf("%s%d", *prefix, i), "bq_peaking", fmt.Sprintf("\"Freq\" = %.1f \"Q\" = %.2f \"Gain\" = %.1f", p.f, p.q, p.g))
 	}
 }
