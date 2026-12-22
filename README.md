@@ -171,8 +171,7 @@ silences the whole output. To test one pair alone, set the card profile to `off`
 ## Limits
 
 - One laptop, one room, one microphone session. Another unit may differ a little.
-- Suspend/resume and plugging headphones in and out were tested.
-- The routing has not been checked after a reboot yet.
+- Reboot, suspend/resume and plugging headphones in and out were tested.
 
 ## Credits and licence
 
