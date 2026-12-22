@@ -32,8 +32,9 @@ case "${1:-status}" in
     esac
     read -r g1 g2 g3 g4 g5 g6 <<<"$g"
     [ -f "$f" ] || { echo "filter is off (xps-eq on)" >&2; exit 1; }
-    if [ "$2" = harman+ ] && ! grep -q 'name = pbass' "$f"; then
-      echo "this conf has no harman+ filters (it would be silent)" >&2; exit 1
+    case "$2" in manual) n=pre ;; windows) n=wpre ;; umik) n=upre ;; harman) n=hpre ;; harman+) n=pbass ;; *) n=split ;; esac
+    if ! grep -q "name = $n " "$f"; then
+      echo "this conf has no $2 filters (it would be silent)" >&2; exit 1
     fi
     sed -i -E "s/(name = mix .*control = \{ )\"Gain 1\" = [0-9.]+ \"Gain 2\" = [0-9.]+ \"Gain 3\" = [0-9.]+ \"Gain 4\" = [0-9.]+ \"Gain 5\" = [0-9.]+ \"Gain 6\" = [0-9.]+/\1\"Gain 1\" = $g1 \"Gain 2\" = $g2 \"Gain 3\" = $g3 \"Gain 4\" = $g4 \"Gain 5\" = $g5 \"Gain 6\" = $g6/" "$f"
     xps-eq-auto -once   # applies the conf values only if the speaker port is active

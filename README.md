@@ -163,7 +163,7 @@ Install both parts: the EQ was fitted for the new routing, and without `xps-eq-a
 `~/.local/bin` must be in your `PATH`.
 
 Optional, for Harman+: install the LSP plugins (`lsp-plugins-lv2` on Arch), build Bankstown (needs Rust), and use the
-other conf file. It contains all the profiles, with `harman+` active.
+other conf file. To save CPU it only contains `harman+` (active) and `flat`; the base conf has the other profiles.
 
 ```sh
 git clone --depth 1 -b 1.1.0 https://github.com/chadmed/bankstown build/bankstown
@@ -181,12 +181,12 @@ Check, then compare by ear without any interruption:
 ```sh
 sudo xps-woofer-dac status      # "index 1" = DAC 0x03
 xps-eq profile flat             # no EQ
-xps-eq profile umik             # measured EQ (default)
+xps-eq profile umik             # measured EQ (default of the base conf)
 xps-eq profile harman           # measured EQ, Harman target: more bass, less maximum volume
 xps-eq profile harman+          # Harman+, only with the harman-plus conf
 ```
 
-Two other profiles are included: `manual` (a first attempt by ear) and `windows` (the static part of the Windows EQ, see
+The base conf also includes two other profiles: `manual` (a first attempt by ear) and `windows` (the static part of the Windows EQ, see
 [THIRD_PARTY.md](THIRD_PARTY.md)). Both were made for the stock routing.
 
 ### Uninstall
@@ -219,7 +219,8 @@ silences the whole output. To test one pair alone, set the card profile to `off`
 
 ## Limits
 
-- All profiles run in parallel. With the Harman+ conf, PipeWire uses about 13 % of one CPU core during playback.
+- CPU: with the Harman+ conf, PipeWire uses about 3.5 % of one core during playback, against 0.5 % without any filter. All
+  the profiles of a conf run in parallel, so removing unused ones saves CPU.
 - One laptop, one room, one microphone session. Another unit may differ a little.
 - Reboot, suspend/resume and plugging headphones in and out were tested.
 
