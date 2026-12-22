@@ -99,6 +99,25 @@ These speakers cannot produce the bass shelf. What you get is about 2.5 dB more 
 same treble, and about 3 dB less maximum volume. At the one position where I measured both, the deviation from the
 Harman target above 300 Hz is the same for the two profiles (2.5 and 2.4 dB rms; 3.3 without EQ).
 
+## Optional: Harman+ (virtual bass and dynamics)
+
+![Harman+](docs/harman-plus.svg)
+
+This one makes the biggest audible difference. It works like the speaker processing of phones, and uses the same
+building blocks as [asahi-audio](https://github.com/AsahiLinux/asahi-audio) on MacBooks:
+
+1. **Virtual bass:** [Bankstown](https://github.com/chadmed/bankstown) adds harmonics of the 40–150 Hz range. A 60 Hz note
+   also comes out at 120, 180 and 240 Hz, and the ear fills in the missing note.
+2. **Harman EQ** with 6 dB less headroom, so everything plays 6 dB louder.
+3. **Compressor below 500 Hz and a limiter** (LSP plugins) hold the peaks that no longer fit.
+
+At −20 dBFS, compared with `harman`: about +6 dB everywhere, and +9 to +10.5 dB from 120 to 200 Hz. At −4 dBFS the
+compressor brings the bass back to 0–3 dB above `harman`, with 4 to 8 % THD between 200 and 630 Hz (3 to 6.5 % for
+`harman`).
+
+Virtual bass is a trick: too much of it makes male voices thick. Adjust `amt` on the `pbass` line (0 = none), then run
+`xps-eq profile harman+` again. The two channels are compressed independently.
+
 ## Distortion
 
 Short tones at rising level, stopped when total harmonic distortion (THD) passes 10 %. Values at −5 dBFS:
@@ -143,6 +162,20 @@ systemctl --user enable --now xps-eq-auto
 Install both parts: the EQ was fitted for the new routing, and without `xps-eq-auto` the woofers may be silent.
 `~/.local/bin` must be in your `PATH`.
 
+Optional, for Harman+: install the LSP plugins (`lsp-plugins-lv2` on Arch), build Bankstown (needs Rust), and use the
+other conf file. It contains all the profiles, with `harman+` active.
+
+```sh
+git clone --depth 1 -b 1.1.0 https://github.com/chadmed/bankstown build/bankstown
+(cd build/bankstown && cargo build --release --locked &&
+  install -Dm755 target/release/libbankstown.so ~/.lv2/bankstown.lv2/bankstown.so &&
+  install -m644 bankstown.ttl manifest.ttl LICENSE ~/.lv2/bankstown.lv2/)
+install -m644 pipewire/harman-plus/60-xps-speaker-eq.conf ~/.config/pipewire/pipewire.conf.d/
+systemctl --user restart pipewire pipewire-pulse wireplumber
+```
+
+If a plugin is missing, PipeWire skips the whole filter: the sound works, without any EQ.
+
 Check, then compare by ear without any interruption:
 
 ```sh
@@ -150,6 +183,7 @@ sudo xps-woofer-dac status      # "index 1" = DAC 0x03
 xps-eq profile flat             # no EQ
 xps-eq profile umik             # measured EQ (default)
 xps-eq profile harman           # measured EQ, Harman target: more bass, less maximum volume
+xps-eq profile harman+          # Harman+, only with the harman-plus conf
 ```
 
 Two other profiles are included: `manual` (a first attempt by ear) and `windows` (the static part of the Windows EQ, see
@@ -185,10 +219,13 @@ silences the whole output. To test one pair alone, set the card profile to `off`
 
 ## Limits
 
+- All profiles run in parallel. With the Harman+ conf, PipeWire uses about 13 % of one CPU core during playback.
 - One laptop, one room, one microphone session. Another unit may differ a little.
 - Reboot, suspend/resume and plugging headphones in and out were tested.
 
 ## Credits and licence
 
 Windows EQ parameters: [kai-luni/xps15-9520-linux-audio](https://github.com/kai-luni/xps15-9520-linux-audio), which
-rebuilds the Windows processing as an LV2 plugin. Tools, measurements and text made with the help of Claude Code. MIT licence.
+rebuilds the Windows processing as an LV2 plugin.
+Harman+ relies on [Bankstown](https://github.com/chadmed/bankstown) (MIT) and [LSP plugins](https://lsp-plug.in/), and follows
+the design of [asahi-audio](https://github.com/AsahiLinux/asahi-audio). None of them is included here. Tools, measurements and text made with the help of Claude Code. MIT licence.

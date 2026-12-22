@@ -30,8 +30,8 @@ var (
 	once       = flag.Bool("once", false, "apply once for the current port and exit")
 )
 
-// flat selects the dry path of the conf's `mix` node (Gain 1 = dry, 2 = manual EQ, 3 = Windows EQ, 4 = UMIK-1 EQ, 5 = Harman target).
-var flat = map[string]float64{"mix:Gain 1": 1, "mix:Gain 2": 0, "mix:Gain 3": 0, "mix:Gain 4": 0, "mix:Gain 5": 0}
+// flat selects the dry path of the conf's `mix` node (Gain 1 = dry, 2 = manual EQ, 3 = Windows EQ, 4 = UMIK-1 EQ, 5 = Harman target, 6 = Harman+).
+var flat = map[string]float64{"mix:Gain 1": 1, "mix:Gain 2": 0, "mix:Gain 3": 0, "mix:Gain 4": 0, "mix:Gain 5": 0, "mix:Gain 6": 0}
 
 var (
 	nodeRe = regexp.MustCompile(`name\s*=\s*(\w+)\s.*control\s*=\s*\{([^}]*)\}`)

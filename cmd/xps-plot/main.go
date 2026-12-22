@@ -226,6 +226,13 @@ func main() {
 		[]series{{"umik profile", blue, after, false}, {"harman profile", aqua, hm, false},
 			{"Harman target", muted, harman(), true}})
 
+	h := load("data/6-harman-plus/harman.csv")
+	m = -h.mean()
+	chart("docs/harman-plus.svg", "Harman+: more bass and more volume from the same speakers",
+		"Measured at -20 dBFS, same volume setting, one mic position. Not level-matched. The gain shrinks at high level.", -30, 20,
+		[]series{{"harman", orange, h.shift(m), false},
+			{"harman+", blue, load("data/6-harman-plus/harman-plus.csv").shift(m), false}})
+
 	at := func(c curve, f float64) float64 {
 		for i := range c.f {
 			if c.f[i] >= f {
