@@ -103,6 +103,10 @@ Harman target above 300 Hz is the same for the two profiles (2.5 and 2.4 dB rms;
 
 ![Harman+](docs/harman-plus.svg)
 
+The chart adds the `harman` → `harman+` gain, measured at one mic position, to the 6-position average of the previous
+chart: a single position has deep interference dips that hide the result. Below 150 Hz the `harman` measurement is close
+to the noise, so the gain shown there is approximate.
+
 This one makes the biggest audible difference. It works like the speaker processing of phones, and uses the same
 building blocks as [asahi-audio](https://github.com/AsahiLinux/asahi-audio) on MacBooks:
 
